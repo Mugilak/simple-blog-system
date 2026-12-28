@@ -3,37 +3,29 @@ const encrypt = require('bcrypt');
 
 const saltRounds = 10;
 
-const register = (req, res) => {
-    let username = req.body.username;
-    let password = req.body.password;
-    let email = req.body.email;
-    let count = 0;
-    database.getConnection((err, connection) => {
-        if (err) throw err;
-        connection.query('SELECT * FROM users WHERE username = ?', username, async (err, result) => {
-            if (err) throw err;
-            if (result.length == 0) {
-                console.log("2");
-                connection.query('SELECT COUNT(*) AS count FROM users;', async (err, result) => {
-                    if (err) throw err;
-                    count = (result[0].count) + 1;
-                });
-                hashed = await encrypt.hash(password, saltRounds);
-                data = { 'id': count, 'username': username, 'password': hashed, 'email': email };
-                console.log(data);
-                connection.query('INSERT INTO users VALUES (?,?,?,?);', [count, username, hashed, email], async (err) => {
-                    if (err) throw err;
-                    connection.release();
-                    try {
-                        res.status(201).json('successfully registered!')
-                    } catch (err) { console.log(err); }
-                });
+const register = async (req, res) => {
+    const { username, password, email } = req.body;
+    if (![username, password, email].every((value) => typeof value === 'string' && value !== '')) {
+        return res.status(400).json('username, email and password are required');
+    }
+    try {
+        const hashed = await encrypt.hash(password, saltRounds);
+        const sql = 'INSERT INTO users (username, password, email) VALUES (?, ?, ?)';
+        database.query(sql, [username, hashed, email], (err) => {
+            // The unique key on username rejects duplicates.
+            if (err && err.code === 'ER_DUP_ENTRY') {
+                return res.status(204).end();
             }
-            else {
-                res.status(204).json("Username already exist");
+            if (err) {
+                console.error(err);
+                return res.status(500).json('could not register');
             }
+            res.status(201).json('successfully registered!');
         });
-    });
-}
+    } catch (error) {
+        console.error(error);
+        res.status(500).json('could not register');
+    }
+};
 
 module.exports = { register };

@@ -1,26 +1,20 @@
 const database = require('../database.js');
 
-const getBlogs = (req, res) => {
-    database.getConnection((err, connection) => {
-        if (err) throw err;
-        connection.query('SELECT * FROM blogsapp.blogs', (err, result) => {
-            if (err) throw err;
-            const answer = result;
-            res.json(answer).status(200);
-        });
+// database.query() takes a connection from the pool and gives it back by itself.
+const sendBlogs = (res, sql, values) => {
+    database.query(sql, values, (err, result) => {
+        if (err) {
+            console.error(err);
+            return res.status(500).json('could not load blogs');
+        }
+        res.status(200).json(result);
     });
 };
 
-const getBlogByAuthor = (req, res) => {
-    const author = req.params.author;
-    database.getConnection((err, connection) => {
-        if (err) throw err;
-        const sql = 'SELECT * FROM blogsapp.blogs where author=?';
-        connection.query(sql, author,(err, result) => {
-            res.json(result);
-        });
-    });
-};
+const getBlogs = (req, res) => sendBlogs(res, 'SELECT * FROM blogs', []);
+
+const getBlogByAuthor = (req, res) =>
+    sendBlogs(res, 'SELECT * FROM blogs WHERE author = ?', [req.params.author]);
 
 module.exports = {
     getBlogByAuthor,
